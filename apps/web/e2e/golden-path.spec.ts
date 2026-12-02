@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
     else if (p.includes("/variants")) body = { items: [] };
     else if (p.includes("/reviews")) body = { items: [], average: 0 };
     else if (p.includes("/catalog/products")) body = { count: 1, items: [product] };
-    else if (p.endsWith("/cart") || p.includes("/cart/items")) body = { lines: [], count: 0, subtotal_toman: 0, notices: [] };
+    else if (!p.includes("/receipt") && (p.endsWith("/cart") || p.includes("/cart/items"))) body = { lines: [], count: 0, subtotal_toman: 0, notices: [] };
     else if (p.includes("/auth/me")) body = null;
     else if (p.includes("/auth/csrf")) body = { csrf_token: "test-token" };
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
