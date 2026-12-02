@@ -48,6 +48,30 @@ class CartOut(Schema):
     notices: list[NoticeOut]
 
 
+class ReceiptItemOut(Schema):
+    slug: str
+    name: str
+    brand: str
+    qty: int
+    unit_toman: int | None
+    line_toman: int | None
+    discount_percent: int
+
+
+class ReceiptOut(Schema):
+    """خلاصهٔ رسید سبد خرید: اقلام، جمع اقلام، تخفیف و مبلغ نهایی."""
+
+    id: str
+    store_name: str
+    created_at: str
+    items: list[ReceiptItemOut]
+    item_count: int
+    total_qty: int
+    subtotal_toman: int
+    discount_toman: int
+    final_toman: int
+
+
 class QtyIn(Schema):
     qty: int = Field(..., ge=0, le=99)
 
@@ -69,6 +93,15 @@ def _respond(request, cart, new_key: str | None = None, capped: tuple[str, ...] 
 def cart_get(request):
     cart, _ = svc.get_cart(request, create=False)
     return _respond(request, cart)
+
+
+@router.get("/receipt", response=ReceiptOut, auth=None, operation_id="cart_receipt")
+def cart_receipt(request):
+    """خلاصهٔ رسید سبد خرید برای چاپ: فقط سبد فعال و معتبر (قیمت از دیتابیس زنده)."""
+    cart, _ = svc.get_cart(request, create=False)
+    if not cart:
+        raise ApiError(404, "cart_empty", "سبد خرید خالی است.")
+    return json_response(svc.build_receipt(cart))
 
 
 @router.put("/items/{slug}", response=CartOut, auth=None, operation_id="cart_set_item", summary="تنظیم تعداد (۰ = حذف)")

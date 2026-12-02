@@ -22,6 +22,29 @@ def test_empty_guest_cart_needs_rate_and_is_empty(rate):
     assert r.status_code == 200 and r.json() == {"lines": [], "count": 0, "subtotal_toman": 0, "notices": []}
 
 
+def test_receipt_requires_active_cart(rate):
+    r = Client().get(f"{API}/cart/receipt")
+    assert r.status_code == 404 and r.json()["code"] == "cart_empty"
+
+
+def test_receipt_lines_calculations_and_discount(rate):
+    p = ProductFactory(price_usd_cents=20_000, discount_percent=10)  # final = ۱۸٬۰۰۰٬۰۰۰ سنت
+    c = Client()
+    put(c, p.slug, 2)
+    r = c.get(f"{API}/cart/receipt")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["id"].startswith("RCP-") and j["store_name"]
+    assert j["items"] and j["items"][0]["slug"] == p.slug
+    assert j["items"][0]["qty"] == 2 and j["items"][0]["discount_percent"] == 10
+    assert j["items"][0]["unit_toman"] == 180_000_000  # قیمت نهایی پس از تخفیف
+    assert j["items"][0]["line_toman"] == 360_000_000
+    assert j["item_count"] == 1 and j["total_qty"] == 2
+    assert j["subtotal_toman"] == 360_000_000
+    assert j["discount_toman"] == 40_000_000  # (۲۰۰٬۰۰۰٬۰۰۰ − ۱۸۰٬۰۰۰٬۰۰۰) × ۲
+    assert j["final_toman"] == 360_000_000  # مبلغ نهایی پس از تخفیف
+
+
 def test_cart_without_exchange_rate_is_503():
     r = Client().get(f"{API}/cart")
     assert r.status_code == 503 and r.json()["code"] == "rate_unavailable"

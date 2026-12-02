@@ -1,11 +1,15 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Button, EmptyState, QuantityStepper, formatToman, toFaDigits } from "@digital-shopping/ui";
-import { useStore } from "./providers";
+import { cart as cartApi } from "@/lib/api";
 import { imageUrl } from "@/lib/media";
+import type { ReceiptDto } from "@/lib/types";
 import { ProductImage } from "./product-image";
 import { useT } from "./locale-provider";
+import { CartReceipt } from "./cart-receipt";
+import { useStore } from "./providers";
 
 const specLabel = (key: string, t: (key: string) => string): string => {
   const k = `spec.${key}`;
@@ -26,8 +30,23 @@ function warningText(w: { code: string; message: string }, locale: string, t: (k
 
 /** سبد با نمایش شفاف: برند، مشخصات، قیمت قبل/بعد تخفیف، جمع خط و تعداد. */
 export function CartView() {
-  const { cart, setQty, removeLine, ready } = useStore();
+  const { cart, setQty, removeLine, ready, notify } = useStore();
   const { t, locale } = useT();
+  const [receipt, setReceipt] = useState<ReceiptDto | null>(null);
+
+  /** درخواست رسید از بکاند (سبد باید پایدار باشد) و باز نمایش آن؛ چاپ با window.print در پیش‌نمایش. */
+  const printReceipt = useCallback(async () => {
+    if (!cart.lines.length) {
+      notify(t("cart.empty"), "warning");
+      return;
+    }
+    try {
+      const r = await cartApi.receipt();
+      setReceipt(r);
+    } catch {
+      notify(t("common.actionFailed"), "danger");
+    }
+  }, [cart.lines.length, notify, t]);
 
   if (!ready) return <p>{t("cart.loading")}</p>;
   if (!cart.lines.length) {
@@ -41,7 +60,8 @@ export function CartView() {
   }
 
   return (
-    <div className="cart-layout">
+    <>
+      <div className="cart-layout">
       <section>
         <h2 className="section__title" style={{ fontSize: "var(--cx-text-xl)" }}>
           {t("cart.items")} ({toFaDigits(cart.count, locale)})
@@ -99,10 +119,15 @@ export function CartView() {
           <span className="cx-num">{formatToman(cart.subtotal_toman, {}, locale)}</span>
         </div>
         <p style={{ fontSize: "var(--cx-text-xs)", color: "var(--cx-muted)" }}>{t("cart.shippingNote")}</p>
+        <Button variant="primary" fullWidth onClick={() => void printReceipt()}>
+          {t("cart.printReceipt")}
+        </Button>
         <Link href="/checkout" className="cx-btn cx-btn--primary cx-btn--lg cx-btn--block" style={{ marginBlockStart: "var(--cx-space-3)" }}>
           {t("cart.continue")}
         </Link>
       </aside>
-    </div>
+      </div>
+      {receipt ? <CartReceipt receipt={receipt} locale={locale} onClose={() => setReceipt(null)} /> : null}
+    </>
   );
 }

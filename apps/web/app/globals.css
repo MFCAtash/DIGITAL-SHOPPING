@@ -543,3 +543,145 @@ body {
     padding-block-end: 5rem;
   }
 }
+
+/* ----- رسید چاپی سبد خرید (Shopping Receipt) ----- */
+.receipt-preview {
+  margin-block-start: var(--cx-space-6);
+}
+
+.receipt-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cx-space-3);
+  margin-block-end: var(--cx-space-3);
+}
+
+.receipt-preview__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--cx-space-2);
+  margin-block-start: var(--cx-space-4);
+}
+
+.receipt-paper {
+  background: #fff;
+  color: #111;
+  border: 1px solid var(--cx-line);
+  padding: var(--cx-space-5);
+  max-inline-size: 68ch;
+  margin-inline: auto;
+  font-size: var(--cx-text-sm);
+  line-height: 1.9;
+}
+
+.receipt-paper__head {
+  text-align: center;
+  display: grid;
+  gap: var(--cx-space-1);
+}
+
+.receipt-paper__store {
+  color: var(--cx-muted);
+  font-size: var(--cx-text-sm);
+}
+
+.receipt-paper__title {
+  font-size: var(--cx-text-lg);
+}
+
+.receipt-paper__meta {
+  display: flex;
+  justify-content: center;
+  gap: var(--cx-space-3);
+  color: var(--cx-muted);
+  font-size: var(--cx-text-xs);
+}
+
+.receipt-paper__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block-start: var(--cx-space-4);
+}
+
+.receipt-paper__table th,
+.receipt-paper__table td {
+  border-block-end: 1px solid var(--cx-line);
+  padding-block: 2px;
+  text-align: start;
+  vertical-align: top;
+}
+
+.receipt-paper__table th {
+  color: var(--cx-muted);
+  font-size: var(--cx-text-xs);
+}
+
+.receipt-paper__totals {
+  margin: var(--cx-space-4) 0 0;
+  display: grid;
+  gap: var(--cx-space-1);
+}
+
+.receipt-paper__totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--cx-space-3);
+  border-block-end: 1px dashed var(--cx-line);
+  padding-block: 2px;
+}
+
+.receipt-paper__totals dt {
+  color: var(--cx-muted);
+}
+
+.receipt-paper__totals dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.receipt-paper__final {
+  border-block-end: 0;
+  font-weight: 700;
+  font-size: var(--cx-text-md);
+}
+
+.receipt-paper__foot {
+  margin-block-start: var(--cx-space-4);
+  text-align: center;
+  display: grid;
+  gap: var(--cx-space-1);
+}
+
+.receipt-paper__note {
+  color: var(--cx-muted);
+  font-size: var(--cx-text-xs);
+}
+
+/* چاپ: فقط قالب رسید دیده شود و صفحهٔ چاپی A4 باشد. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .receipt-paper,
+  .receipt-paper * {
+    visibility: visible;
+  }
+
+  .receipt-paper {
+    position: absolute;
+    inset: 0;
+    display: block;
+    background: #fff;
+    color: #111;
+    border: 0;
+    max-inline-size: none;
+    padding: var(--cx-space-4);
+  }
+}

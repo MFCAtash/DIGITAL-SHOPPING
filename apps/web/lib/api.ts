@@ -2,7 +2,7 @@
  * کلاینت تایپشدهی API. تمام درخواستها به همان origin (/api) میروند تا کوکیهای نشست و سبد
  * توسط مرورگر بهطور خودکار ارسال شوند. توکن CSRF از /auth/csrf خوانده میشود (کوکیاش HttpOnly است).
  */
-import { ApiError, type ApiErrorShape, type AddressDto, type AddressInput, type CartDto, type CategoryDto, type CouponDto, type FacetsDto, type NotificationDto, type OrderDto, type OrderListDto, type PricePointDto, type ProductDto, type ProductListDto, type ReturnDto, type ReviewDto, type ReviewListDto, type ShippingQuote, type SuggestDto, type UserDto } from "./types";
+import { ApiError, type ApiErrorShape, type AddressDto, type AddressInput, type CartDto, type CategoryDto, type CouponDto, type FacetsDto, type NotificationDto, type OrderDto, type OrderListDto, type PricePointDto, type ProductDto, type ProductListDto, type ReceiptDto, type ReturnDto, type ReviewDto, type ReviewListDto, type ShippingQuote, type SuggestDto, type UserDto } from "./types";
 
 const BASE = "/api";
 
@@ -151,6 +151,7 @@ export const cart = {
   clear: () => request<CartDto>("/cart", { method: "DELETE" }),
   merge: () => request<CartDto>("/cart/merge", { method: "POST" }),
   ack: () => request<CartDto>("/cart/ack", { method: "POST" }),
+  receipt: () => request<ReceiptDto>("/cart/receipt"),
 };
 
 /* ---------- احراز هویت و نشانی ---------- */

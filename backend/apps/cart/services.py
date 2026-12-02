@@ -143,6 +143,49 @@ def serialize(cart: Cart | None, capped_slugs: tuple[str, ...] = ()) -> dict:
     return {"lines": lines, "count": count, "subtotal_toman": subtotal, "notices": notices}
 
 
+def receipt_id(cart: Cart) -> str:
+    """شمارهٔ موقت رسید برای سبد جاری (سبد به‌عنوان هویت رسید)."""
+    return f"RCP-{cart.pk:06d}"
+
+
+def build_receipt(cart: Cart) -> dict:
+    """بنیانِ رسید سبد خرید: اقلام، جمع اقلام، تخفیف و مبلغ نهایی.
+
+    فقط از دادهٔ اعتبارسنجی‌شدهٔ سبد (serialize) ساخته می‌شود؛ برای نسخهٔ اول نیازی به جدول
+    ذخیرهٔ رسید جدا نیست و قیمتها همیشه از دیتابیس زنده (final_usd_cents) گرفته می‌شوند.
+    """
+    data = serialize(cart, ())
+    items: list[dict] = []
+    discount_total = 0
+    item_count = 0
+    total_qty = 0
+    for l in data["lines"]:
+        discount_total += max(0, (l["old_toman"] or 0) - (l["unit_toman"] or 0)) * l["qty"]
+        items.append({
+            "slug": l["slug"],
+            "name": l["name"],
+            "brand": l["brand"],
+            "qty": l["qty"],
+            "unit_toman": l["unit_toman"],
+            "line_toman": l["line_toman"],
+            "discount_percent": l["discount_percent"],
+        })
+        item_count += 1
+        total_qty += l["qty"]
+    subtotal = data["subtotal_toman"]
+    return {
+        "id": receipt_id(cart),
+        "store_name": getattr(settings, "STORE_NAME", "Digital Shopping"),
+        "created_at": timezone.now().isoformat(),
+        "items": items,
+        "item_count": item_count,
+        "total_qty": total_qty,
+        "subtotal_toman": subtotal,
+        "discount_toman": discount_total,
+        "final_toman": subtotal,
+    }
+
+
 def cleanup_old_carts(now=None, days: int | None = None) -> int:
     """سبدهای کهنه‌تر از CART_RETENTION_DAYS را حذف می‌کند و **تعداد سبدهای حذف‌شده** را برمی‌گرداند.
 

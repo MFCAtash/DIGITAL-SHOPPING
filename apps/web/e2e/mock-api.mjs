@@ -36,6 +36,17 @@ createServer((req, res) => {
     "/api/v1/catalog/products/sample-phone/reviews": { items: [], average: 0 },
     "/api/v1/catalog/products/sample-phone/price-history": { items: [] },
     "/api/v1/cart": { lines: [], count: 0, subtotal_toman: 0, notices: [] },
+    "/api/v1/cart/receipt": {
+      id: "RCP-000042",
+      store_name: "Digital Shopping",
+      created_at: new Date().toISOString(),
+      items: [{ slug: "sample-phone", name: product.name, brand: product.brand, qty: 1, unit_toman: 300_000_000, line_toman: 300_000_000, discount_percent: 0 }],
+      item_count: 1,
+      total_qty: 1,
+      subtotal_toman: 300_000_000,
+      discount_toman: 0,
+      final_toman: 300_000_000,
+    },
     "/api/v1/auth/csrf": { csrf_token: "test-token" },
   };
 

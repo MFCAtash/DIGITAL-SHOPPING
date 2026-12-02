@@ -105,6 +105,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # --- تنظیمات دامنهٔ فروشگاه ---
+# نام فروشگاه برای رسید چاپی/اطلاعات عمومی.
+STORE_NAME = env("STORE_NAME", default="Digital Shopping")
 # برندهایی که تا روشن‌شدن وضعیت حقوقی پنهان می‌مانند (نگاه کنید به README، بخش ریسک‌ها).
 HIDDEN_BRANDS = env.list("HIDDEN_BRANDS", default=["Starlink"])
 # مدت نگه‌داشتن موجودی برای سفارش پرداخت‌نشده

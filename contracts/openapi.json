@@ -1741,6 +1741,29 @@
     ]
    }
   },
+  "/cart/receipt": {
+   "get": {
+    "operationId": "cart_receipt",
+    "summary": "Cart Receipt",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceiptOut"
+        }
+       }
+      }
+     }
+    },
+    "description": "خلاصهٔ رسید سبد خرید برای چاپ: فقط سبد فعال و معتبر (قیمت از دیتابیس زنده).",
+    "tags": [
+     "cart"
+    ]
+   }
+  },
   "/cart/items/{slug}": {
    "put": {
     "operationId": "cart_set_item",
@@ -3869,6 +3892,120 @@
      "message"
     ],
     "title": "WarningOut",
+    "type": "object"
+   },
+   "ReceiptItemOut": {
+    "properties": {
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "brand": {
+      "title": "Brand",
+      "type": "string"
+     },
+     "qty": {
+      "title": "Qty",
+      "type": "integer"
+     },
+     "unit_toman": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Toman"
+     },
+     "line_toman": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line Toman"
+     },
+     "discount_percent": {
+      "title": "Discount Percent",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "slug",
+     "name",
+     "brand",
+     "qty",
+     "unit_toman",
+     "line_toman",
+     "discount_percent"
+    ],
+    "title": "ReceiptItemOut",
+    "type": "object"
+   },
+   "ReceiptOut": {
+    "description": "خلاصهٔ رسید سبد خرید: اقلام، جمع اقلام، تخفیف و مبلغ نهایی.",
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "store_name": {
+      "title": "Store Name",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReceiptItemOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "item_count": {
+      "title": "Item Count",
+      "type": "integer"
+     },
+     "total_qty": {
+      "title": "Total Qty",
+      "type": "integer"
+     },
+     "subtotal_toman": {
+      "title": "Subtotal Toman",
+      "type": "integer"
+     },
+     "discount_toman": {
+      "title": "Discount Toman",
+      "type": "integer"
+     },
+     "final_toman": {
+      "title": "Final Toman",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "store_name",
+     "created_at",
+     "items",
+     "item_count",
+     "total_qty",
+     "subtotal_toman",
+     "discount_toman",
+     "final_toman"
+    ],
+    "title": "ReceiptOut",
     "type": "object"
    },
    "QtyIn": {

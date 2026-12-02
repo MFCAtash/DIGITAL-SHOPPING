@@ -55,6 +55,51 @@ test("سبد خالی پیام مناسب نشان میدهد", async ({ page })
   await expect(page.getByText("سبد خرید خالی است")).toBeVisible();
 });
 
+const receipt = {
+  id: "RCP-000042",
+  store_name: "Digital Shopping",
+  created_at: new Date().toISOString(),
+  items: [
+    { slug: "sample-phone", brand: "Sample", name: "گوشی نمونه", qty: 2, unit_toman: 300_000_000, line_toman: 600_000_000, discount_percent: 0 },
+  ],
+  item_count: 1,
+  total_qty: 2,
+  subtotal_toman: 600_000_000,
+  discount_toman: 0,
+  final_toman: 600_000_000,
+};
+
+test("چاپ رسید از سبد خرید نمایش و پیش‌نمایش میدهد", async ({ page }) => {
+  const line = {
+    slug: "sample-phone",
+    brand: "Sample",
+    name: "گوشی نمونه",
+    image: null,
+    specs: { ram: "8 GB", storage: "256 GB" },
+    discount_percent: 0,
+    old_toman: 300_000_000,
+    price_note: "",
+    qty: 2,
+    max_qty: 10,
+    stock: 5,
+    unit_toman: 300_000_000,
+    unit_usd_cents: 30000,
+    line_toman: 600_000_000,
+    warnings: [],
+  };
+  await page.route("**/api/v1/cart", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ lines: [line], count: 2, subtotal_toman: 600_000_000, notices: [] }) });
+  });
+  await page.route("**/api/v1/cart/receipt", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(receipt) });
+  });
+  await page.goto("/cart");
+  const printButton = page.getByRole("button", { name: "چاپ رسید" });
+  await expect(printButton).toBeVisible();
+  await printButton.click();
+  await expect(page.getByRole("heading", { name: "رسید سبد خرید" })).toBeVisible();
+});
+
 test("رابط انگلیسی بدون متن فارسی نمایش داده میشود", async ({ page }) => {
   const base = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${process.env.E2E_PORT ?? "3000"}`;
   await page.context().addCookies([{ name: "cx_locale", value: "en", url: base }]);

@@ -137,6 +137,28 @@ export interface CartDto {
   notices: { code: string; slug: string }[];
 }
 
+export interface ReceiptItem {
+  slug: string;
+  name: string;
+  brand: string;
+  qty: number;
+  unit_toman: number | null;
+  line_toman: number | null;
+  discount_percent: number;
+}
+
+export interface ReceiptDto {
+  id: string;
+  store_name: string;
+  created_at: string;
+  items: ReceiptItem[];
+  item_count: number;
+  total_qty: number;
+  subtotal_toman: number;
+  discount_toman: number;
+  final_toman: number;
+}
+
 export interface UserDto {
   id: number;
   phone: string;
