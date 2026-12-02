@@ -659,12 +659,21 @@ body {
 }
 
 /* چاپ: فقط قالب رسید دیده شود و صفحهٔ چاپی A4 باشد. */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
 @media print {
-  @page {
-    size: A4;
-    margin: 14mm;
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
+  /* hide everything except the printable receipt */
   body * {
     visibility: hidden;
   }
@@ -674,14 +683,31 @@ body {
     visibility: visible;
   }
 
+  /* never print on-screen-only chrome (print button, preview header, nav, footer) */
+  .receipt-preview__head,
+  .receipt-preview__actions,
+  .cx-btn,
+  [data-print-hide] {
+    display: none !important;
+  }
+
   .receipt-paper {
     position: absolute;
     inset: 0;
     display: block;
-    background: #fff;
-    color: #111;
-    border: 0;
-    max-inline-size: none;
+    width: 100%;
+    background: #fff !important;
+    color: #111 !important;
+    border: 0 !important;
+    max-inline-size: none !important;
     padding: var(--cx-space-4);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    break-inside: avoid;
+  }
+
+  .receipt-paper__table th,
+  .receipt-paper__table td {
+    border-block-end: 1px solid #ccc !important;
   }
 }

@@ -27,6 +27,15 @@ def test_receipt_requires_active_cart(rate):
     assert r.status_code == 404 and r.json()["code"] == "cart_empty"
 
 
+def test_receipt_requires_cart_items_not_just_cart_object(rate):
+    u = UserFactory()
+    c = Client()
+    c.force_login(u)
+    Cart.objects.get_or_create(user=u)  # cart exists but has no items
+    r = c.get(f"{API}/cart/receipt")
+    assert r.status_code == 404 and r.json()["code"] == "cart_empty"
+
+
 def test_receipt_lines_calculations_and_discount(rate):
     p = ProductFactory(price_usd_cents=20_000, discount_percent=10)  # final = ۱۸٬۰۰۰٬۰۰۰ سنت
     c = Client()

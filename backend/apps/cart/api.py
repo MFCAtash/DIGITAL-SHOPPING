@@ -99,7 +99,7 @@ def cart_get(request):
 def cart_receipt(request):
     """خلاصهٔ رسید سبد خرید برای چاپ: فقط سبد فعال و معتبر (قیمت از دیتابیس زنده)."""
     cart, _ = svc.get_cart(request, create=False)
-    if not cart:
+    if not cart or not cart.items.exists():
         raise ApiError(404, "cart_empty", "سبد خرید خالی است.")
     return json_response(svc.build_receipt(cart))
 
