@@ -97,7 +97,7 @@ test("چاپ رسید از سبد خرید نمایش و پیش‌نمایش م�
   const printButton = page.getByRole("button", { name: "چاپ رسید" });
   await expect(printButton).toBeVisible();
   await printButton.click();
-  await expect(page.getByRole("heading", { name: "رسید سبد خرید" })).toBeVisible();
+  await expect(page.locator(".receipt-paper").getByRole("heading", { name: "رسید سبد خرید" })).toBeVisible();
 });
 
 test("رابط انگلیسی بدون متن فارسی نمایش داده میشود", async ({ page }) => {
