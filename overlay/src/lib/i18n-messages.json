@@ -1,4 +1,4 @@
-{
+﻿{
   "en": {
     "tagline": "Curated devices, golden service",
     "search": "Search models…",
@@ -104,7 +104,7 @@
     "spec.includes": "محتویات جعبه",
     "spec.service": "طرح سرویس",
     "spec.expansion": "اسلات‌های ارتقا",
-    "spec.upscaling": "ارتقای تصویر هوشمند",
+    "spec.upscaling": "ارتقای تصویر",
     "spec.connectivity": "اتصال",
     "spec.optical": "درایو دیسک",
     "spec.platform": "پلتفرم",
@@ -161,7 +161,7 @@
     "spec.includes": "Lieferumfang",
     "spec.service": "Tarif",
     "spec.expansion": "Erweiterung",
-    "spec.upscaling": "KI-Upscaling",
+    "spec.upscaling": "Upscaling",
     "spec.connectivity": "Konnektivität",
     "spec.optical": "Disc-Laufwerk",
     "spec.platform": "Plattform",
@@ -171,3 +171,4 @@
     "spec.format": "Format"
   }
 }
+

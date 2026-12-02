@@ -263,7 +263,7 @@ cp .env.example .env                       # replace SECRET_KEY and passwords
 export DJANGO_SETTINGS_MODULE=config.settings.dev
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py set_exchange_rate 1000000 # orders cannot be placed without a rate
+python manage.py set_exchange_rate 100000 # نرخ تقریبی بازار ایران (تومان به ازای هر دلار) — بدون نرخ، ثبت سفارش ممکن نیست
 python manage.py import_catalog --dry-run && python manage.py import_catalog
 python manage.py runserver
 ```
@@ -371,6 +371,7 @@ Operations: `METRICS_TOKEN`, `ALERT_WEBHOOK_URL`, `SLACK_WEBHOOK_URL`, `EMAIL_TO
 ### 12. Data workflows
 
 1. **Exchange rate:** `python manage.py set_exchange_rate RATE`; changes above 20% require `--force` and are audited.
+   Sample data prices are reference USD prices; the displayed Toman amounts come from the active rate. For an Iranian-market demonstration use a market rate near `100000` toman per USD (e.g. `python manage.py set_exchange_rate 100000 --force`). All prices shown to customers are rounded to the nearest 1000 toman.
 2. **Price freshness:** admin filter or `python manage.py report_data_quality --strict`.
 3. **Image rights:** `overlay/data/image-rights.json` is the ledger for 51 images; 49 remain `needs-review`.
 4. **Price history:** `snapshot_prices` plus automatic snapshots on catalogue price changes.
@@ -677,7 +678,7 @@ cp .env.example .env
 export DJANGO_SETTINGS_MODULE=config.settings.dev
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py set_exchange_rate 1000000
+python manage.py set_exchange_rate 100000  # نرخ تقریبی بازار ایران (تومان به ازای هر دلار)
 python manage.py import_catalog --dry-run && python manage.py import_catalog
 python manage.py runserver
 ```
