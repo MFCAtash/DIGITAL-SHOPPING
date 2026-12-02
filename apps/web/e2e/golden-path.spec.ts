@@ -87,10 +87,10 @@ test("چاپ رسید از سبد خرید نمایش و پیش‌نمایش م�
     line_toman: 600_000_000,
     warnings: [],
   };
-  await page.route("**/api/v1/cart", async (route) => {
+  await page.route("**/api/cart", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ lines: [line], count: 2, subtotal_toman: 600_000_000, notices: [] }) });
   });
-  await page.route("**/api/v1/cart/receipt", async (route) => {
+  await page.route("**/api/cart/receipt", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(receipt) });
   });
   await page.goto("/cart");
