@@ -58,6 +58,22 @@ groups:
         annotations:
           summary: "هیچ متریکی از API دریافت نمیشود (مسیر scrape را بررسی کنید)"
           runbook_url: "docs/RUNBOOK.md#api-high-error-rate"
+      - alert: SecurityEventSpike
+        expr: sum(rate(digital_shopping_security_events_total{severity=~"warning|error|critical"}[5m])) > 2
+        for: 10m
+        labels: { severity: warning, team: backend }
+        annotations:
+          summary: "افزایش رویدادهای امنیتی هشدار/خطا (احتمال حملهٔ خودکار یا سوءپیکربندی)"
+          runbook_url: "docs/SECURITY.md#پایش-و-پاسخ-به-حادثه"
+
+      - alert: SecurityBlockSpike
+        expr: sum(rate(digital_shopping_security_events_total{event=~"auto_block|ip_blocked|account_blocked"}[5m])) > 0.5
+        for: 5m
+        labels: { severity: critical, team: backend }
+        annotations:
+          summary: "مسدودسازی خودکار مکرر؛ بررسی فهرست BlockedIdentifier در ادمین"
+          runbook_url: "docs/SECURITY.md#پایش-و-پاسخ-به-حادثه"
+
       - alert: PostgresDown
         expr: up{job="postgres"} == 0
         for: 2m

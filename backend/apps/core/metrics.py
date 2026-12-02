@@ -92,6 +92,7 @@ HELP = {
     "digital_shopping_process_start_time_seconds": "زمان شروع پروسه (Unix).",
     "digital_shopping_payments_refunded_total": "پرداختهای مرجوعشده.",
     "digital_shopping_worker_heartbeat_age_seconds": "زمان سپریشده از آخرین heartbeat worker.",
+    "digital_shopping_security_events_total": "رویدادهای امنیتی ثبت‌شده بر اساس نوع و شدت.",
 }
 
 

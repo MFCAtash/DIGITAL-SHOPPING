@@ -34,6 +34,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     name = models.CharField(max_length=120, blank=True)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    # مسدودسازی موقت حساب (مسدودسازی دائمی با is_active=False انجام می‌شود).
+    blocked_until = models.DateTimeField(null=True, blank=True)
+    blocked_reason = models.CharField(max_length=200, blank=True)
     date_joined = models.DateTimeField(default=timezone.now)
 
     objects = UserManager()
@@ -42,6 +45,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self) -> str:
         return self.phone
+
+    @property
+    def is_temporarily_blocked(self) -> bool:
+        return bool(self.blocked_until and self.blocked_until > timezone.now())
 
 
 class OtpChallenge(models.Model):

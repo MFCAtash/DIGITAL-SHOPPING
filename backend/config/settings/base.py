@@ -32,6 +32,10 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "apps.core.middleware.RequestIdMiddleware",  # اولین لایه: request_id در همهٔ لاگ‌ها
     "apps.core.middleware.MetricsMiddleware",  # متریک‌های RED برای /metrics (Prometheus)
+    "apps.core.middleware.SecurityHeadersMiddleware",  # هدرهای امنیتی در سطح برنامه
+    "apps.core.middleware.IpBlocklistMiddleware",  # مسدودسازی IP پیش از ورود به منطق
+    "apps.core.middleware.ConcurrentRequestMiddleware",  # سقف درخواست هم‌زمان هر IP
+    "apps.core.middleware.RequestLimitMiddleware",  # سقف حجم/عمق/پارامتر ورودی
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",  # باید پیش از CommonMiddleware باشد
@@ -40,8 +44,10 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "apps.core.middleware.ApiCsrfMiddleware",  # CSRF برای تمام نوشتارهای API (جمله سبد مهمان)
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.UserBlockMiddleware",  # قطع دسترسی حساب مسدود (دائمی/موقت)
+    "apps.core.middleware.SessionSecurityMiddleware",  # انقضای بی‌کاری و چرخش نشست
+    "apps.core.middleware.SecurityAuditMiddleware",  # ثبت 401/403/429 و فعالیت مدیران
     "apps.core.middleware.AdminGuardMiddleware",  # قفل دوم /admin/ در کنار Caddy
-    "apps.core.middleware.SuspiciousActivityMiddleware",  # لاگ 401/403/429
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -72,9 +78,22 @@ AUTH_USER_MODEL = "accounts.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": env.int("AUTH_PASSWORD_MIN_LENGTH", default=10)},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "apps.core.validators.ComplexityPasswordValidator"},
+    {"NAME": "apps.core.validators.BreachedPasswordValidator"},
+    {"NAME": "apps.core.validators.PersonalInfoPasswordValidator"},
+]
+# Argon2id نخست؛ هش‌های قدیمی PBKDF2 هنگام ورود به‌روزرسانی می‌شوند (Django خودکار).
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
 ]
 
 LANGUAGE_CODE = "fa"
@@ -199,3 +218,56 @@ PAYMENT_HOLD_MINUTES = env.int("PAYMENT_HOLD_MINUTES", default=30)  # با شر�
 PAYMENT_RETRY_AFTER_SECONDS = env.int("PAYMENT_RETRY_AFTER_SECONDS", default=120)
 PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", default="http://localhost:8000")  # برای callback درگاه
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")  # مقصد بازگشت کاربر پس از پرداخت
+
+# ---------------------------------------------------------------------------
+# معماری امنیت پایه (Rate/Block/Input/Session/SSRF/Audit)
+# ---------------------------------------------------------------------------
+# محدودیت‌های ورودی: پیش‌فرض‌ها سخت‌گیرانه‌اند و با env قابل تنظیم‌اند.
+SECURITY_MAX_REQUEST_BODY_BYTES = env.int("SECURITY_MAX_REQUEST_BODY_BYTES", default=1_048_576)  # 1 MiB
+SECURITY_MAX_QUERY_PARAMS = env.int("SECURITY_MAX_QUERY_PARAMS", default=50)
+SECURITY_MAX_QUERY_VALUE_LENGTH = env.int("SECURITY_MAX_QUERY_VALUE_LENGTH", default=1024)
+SECURITY_MAX_JSON_DEPTH = env.int("SECURITY_MAX_JSON_DEPTH", default=8)
+SECURITY_MAX_JSON_KEYS = env.int("SECURITY_MAX_JSON_KEYS", default=2000)
+SECURITY_MAX_CONCURRENT_REQUESTS = env.int("SECURITY_MAX_CONCURRENT_REQUESTS", default=40)
+SECURITY_CONCURRENT_WINDOW_SECONDS = env.int("SECURITY_CONCURRENT_WINDOW_SECONDS", default=30)
+SECURITY_MAX_UPLOAD_BYTES = env.int("SECURITY_MAX_UPLOAD_BYTES", default=5 * 1024 * 1024)
+SECURITY_ALLOWED_UPLOAD_EXTENSIONS = env.list(
+    "SECURITY_ALLOWED_UPLOAD_EXTENSIONS", default=[".jpg", ".jpeg", ".png", ".webp", ".pdf"]
+)
+SECURITY_ALLOWED_UPLOAD_TYPES = env.list(
+    "SECURITY_ALLOWED_UPLOAD_TYPES", default=["image/jpeg", "image/png", "image/webp", "application/pdf"]
+)
+
+# Django خودش هم این سقف‌ها را اعمال می‌کند (لایهٔ دوم).
+DATA_UPLOAD_MAX_MEMORY_SIZE = SECURITY_MAX_REQUEST_BODY_BYTES
+FILE_UPLOAD_MAX_MEMORY_SIZE = SECURITY_MAX_REQUEST_BODY_BYTES
+DATA_UPLOAD_MAX_NUMBER_FIELDS = env.int("DATA_UPLOAD_MAX_NUMBER_FIELDS", default=200)
+DATA_UPLOAD_MAX_NUMBER_FILES = env.int("DATA_UPLOAD_MAX_NUMBER_FILES", default=5)
+
+# صفحه‌بندی سراسری Ninja (اندپوینت‌ها سقف اختصاصی هم دارند).
+NINJA_PAGINATION_PER_PAGE = env.int("NINJA_PAGINATION_PER_PAGE", default=20)
+NINJA_MAX_PER_PAGE_SIZE = env.int("NINJA_MAX_PER_PAGE_SIZE", default=100)
+
+# مسدودسازی و تشخیص خودکار.
+SECURITY_BLOCKLIST_ENABLED = env.bool("SECURITY_BLOCKLIST_ENABLED", default=True)
+SECURITY_BLOCKLIST_CACHE_SECONDS = env.int("SECURITY_BLOCKLIST_CACHE_SECONDS", default=60)
+SECURITY_AUTO_BLOCK_ENABLED = env.bool("SECURITY_AUTO_BLOCK_ENABLED", default=True)
+SECURITY_AUTO_BLOCK_WINDOW_SECONDS = env.int("SECURITY_AUTO_BLOCK_WINDOW_SECONDS", default=300)
+SECURITY_AUTO_BLOCK_THRESHOLD = env.int("SECURITY_AUTO_BLOCK_THRESHOLD", default=20)
+SECURITY_AUTO_BLOCK_SECONDS = env.int("SECURITY_AUTO_BLOCK_SECONDS", default=900)
+SECURITY_AUTO_BLOCK_PRIVATE_IPS = env.bool("SECURITY_AUTO_BLOCK_PRIVATE_IPS", default=False)
+SECURITY_EVENT_RETENTION_DAYS = env.int("SECURITY_EVENT_RETENTION_DAYS", default=30)
+
+# نشست: انقضای بی‌کاری جدا از عمر مطلق کوکی؛ چرخش دوره‌ای شناسه.
+SESSION_IDLE_TIMEOUT = env.int("SESSION_IDLE_TIMEOUT", default=3600)
+SESSION_ROTATE_SECONDS = env.int("SESSION_ROTATE_SECONDS", default=1800)
+
+# سیاست شماره/رمز.
+PHONE_BLOCKLIST = env.list("PHONE_BLOCKLIST", default=[])  # شماره‌هایی که هرگز نباید ثبت‌نام کنند
+AUTH_PASSWORD_MIN_LENGTH = env.int("AUTH_PASSWORD_MIN_LENGTH", default=10)
+AUTH_PASSWORD_MAX_LENGTH = env.int("AUTH_PASSWORD_MAX_LENGTH", default=128)
+BREACHED_PASSWORD_FILE = env("BREACHED_PASSWORD_FILE", default="")
+
+# فراخوان‌های خروجی (SMS/درگاه): پیش‌فرض SSRF بسته است؛ در dev/test باز می‌شود.
+SECURITY_ALLOW_PRIVATE_OUTBOUND = env.bool("SECURITY_ALLOW_PRIVATE_OUTBOUND", default=False)
+SECURITY_OUTBOUND_ALLOWED_HOSTS = env.list("SECURITY_OUTBOUND_ALLOWED_HOSTS", default=[])

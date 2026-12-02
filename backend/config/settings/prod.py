@@ -34,12 +34,26 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = False  # پیش از فعال‌کردن، پیامد preload را بررسی کنید
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
+# پیشوند __Host- کوکی را به دامنهٔ دقیق، مسیر / و Secure مقید می‌کند (ضد تزریق زیردامنه).
+SESSION_COOKIE_NAME = "__Host-ds_session"
+SESSION_COOKIE_PATH = "/"
 CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_NAME = "__Host-ds_csrf"
+CSRF_COOKIE_PATH = "/"
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # noqa: F405
 X_FRAME_OPTIONS = "DENY"
+
+# SSRF در تولید باید بسته باشد؛ اگر نیاز به سرویس داخلی دارید، allowlist میزبان بدهید.
+if env.bool("SECURITY_ALLOW_PRIVATE_OUTBOUND", default=False):  # noqa: F405
+    raise ImproperlyConfigured("SECURITY_ALLOW_PRIVATE_OUTBOUND در production باید False باشد.")
+if not env.bool("SECURITY_BLOCKLIST_ENABLED", default=True):  # noqa: F405
+    raise ImproperlyConfigured("SECURITY_BLOCKLIST_ENABLED در production نباید خاموش باشد.")
+SECURITY_AUTO_BLOCK_ENABLED = env.bool("SECURITY_AUTO_BLOCK_ENABLED", default=True)  # noqa: F405
+SECURITY_ALLOW_PRIVATE_OUTBOUND = False
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

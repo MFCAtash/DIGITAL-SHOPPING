@@ -48,7 +48,7 @@ def verify_code(secret: str, phone: str, code: str, stored_hash: str) -> bool:
 @dataclass(frozen=True)
 class RequestDecision:
     allowed: bool
-    reason: Literal["resend_too_soon", "phone_hourly_limit", "ip_hourly_limit"] | None = None
+    reason: Literal["resend_too_soon", "phone_hourly_limit", "ip_hourly_limit", "blocked"] | None = None
     retry_after: int = 0
 
 

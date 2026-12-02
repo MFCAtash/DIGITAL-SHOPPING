@@ -4,13 +4,15 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from typing import Protocol
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import structlog
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.module_loading import import_string
+
+from apps.core.outbound import safe_urlopen
 
 from .otp_policy import next_sms_retry_seconds
 
@@ -69,7 +71,7 @@ class HttpSms:
             method="POST",
         )
         try:
-            with urlopen(req, timeout=settings.SMS_HTTP_TIMEOUT) as resp:  # noqa: S310 — URL از تنظیمات امن آمده است
+            with safe_urlopen(req, timeout=settings.SMS_HTTP_TIMEOUT) as resp:  # noqa: S310 — URL از تنظیمات و با محافظ SSRF
                 if resp.status >= 300:
                     raise SmsError(f"provider_status_{resp.status}")
         except SmsError:

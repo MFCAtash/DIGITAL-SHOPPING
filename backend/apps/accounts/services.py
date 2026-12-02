@@ -1,4 +1,4 @@
-"""ورود با OTP. منطق تصمیم در otp_policy.py (خالص)؛ اینجا فقط ذخیره‌سازی و قفل."""
+﻿"""ورود با OTP. منطق تصمیم در otp_policy.py (خالص)؛ اینجا فقط ذخیره‌سازی و قفل."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.core.blocking import is_blocked
 from apps.core.persian import normalize_phone, to_ascii_digits
 
 from .models import OtpChallenge, SmsOutbox, User
@@ -32,10 +33,27 @@ def _lock_phone(phone: str) -> None:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [f"otp:{phone}"])
 
 
+def is_reserved_phone(phone: str) -> bool:
+    """شماره‌های مسدودشده در سیاست (PHONE_BLOCKLIST) هرگز نباید ثبت‌نام/کد بگیرند."""
+    for raw in getattr(settings, "PHONE_BLOCKLIST", []) or []:
+        try:
+            if normalize_phone(str(raw)) == phone:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def request_otp(phone_raw: str, ip: str | None, now=None) -> RequestDecision:
     """ValueError اگر شماره نامعتبر. پاسخ هرگز نمی‌گوید شماره ثبت‌نام کرده یا نه."""
+    if len(str(phone_raw or "")) > 32:  # جلوگیری از ورودی بسیار بلند پیش از regex
+        raise ValueError("شمارهٔ موبایل نامعتبر است")
     phone = normalize_phone(phone_raw)
+    if is_reserved_phone(phone):
+        raise ValueError("شمارهٔ موبایل نامعتبر است")
     now = now or timezone.now()
+    if is_blocked("phone", phone):
+        return RequestDecision(False, "blocked", retry_after=3600)
     with transaction.atomic():
         _lock_phone(phone)
         since = now - timedelta(hours=1)
@@ -74,9 +92,16 @@ def _kick_sms() -> None:
 
 def verify_otp(phone_raw: str, code_raw: str, now=None) -> User:
     """کاربر را برمی‌گرداند (در اولین ورود می‌سازد) یا OtpError. تلاش اشتباه **حتماً** شمرده و ذخیره می‌شود (رول‌بک نشود)."""
+    if len(str(phone_raw or "")) > 32:
+        raise ValueError("شمارهٔ موبایل نامعتبر است")
     phone = normalize_phone(phone_raw)
+    if is_reserved_phone(phone):
+        raise ValueError("شمارهٔ موبایل نامعتبر است")
     code = to_ascii_digits(code_raw or "").strip()
     now = now or timezone.now()
+    if is_blocked("phone", phone):
+        hash_code(settings.OTP_SECRET, phone, code or "0")  # زمان پاسخ یکسان
+        raise OtpError("invalid_code")
     outcome, left, user = "invalid_code", 0, None
     with transaction.atomic():
         _lock_phone(phone)
@@ -111,6 +136,8 @@ def verify_otp(phone_raw: str, code_raw: str, now=None) -> User:
                     left = max(0, DEFAULT_POLICY.max_attempts - first.attempts)
     if user is None:
         raise OtpError(outcome, left)
+    if user.blocked_until and user.blocked_until > now:
+        raise OtpError("invalid_code")  # مسدودسازی موقت: همان پاسخ عمومی
     if not user.is_active:
         raise OtpError("invalid_code")  # حساب غیرفعال: همان پاسخ عمومی
     return user

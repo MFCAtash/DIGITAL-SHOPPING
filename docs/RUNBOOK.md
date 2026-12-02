@@ -98,3 +98,13 @@ K6_CHECKOUT=1 K6_SESSION_COOKIE=... K6_CSRF_TOKEN=... API_BASE_URL=http://localh
 
 ## تعویض بدون وقفه (آینده)
 - فعلاً استقرارها stop/startاند. برای zero-downtime: migrationها را جدا اجرا کنید، سپس web/api را rolling update کنید و Caddy را به سمت نسخهٔ جدید سوئیچ دهید.
+
+
+## امنیت و مسدودسازی
+### رویدادهای امنیتی و مسدودسازی (SecurityEventSpike / SecurityBlockSpike)
+- منبع: متریک `digital_shopping_security_events_total` و جدول `core_securityevent`.
+- ادمین → Security events را بر اساس `event`, `severity`, `ip` فیلتر و `request_id` را با لاگ‌ها تطبیق دهید.
+- مسدودی‌ها: ادمین → Blocked identifiers؛ اکشن «رفع مسدودی» یا تعطیل‌کردن ردیف؛ کش خودکار باطل می‌شود.
+- مسدودسازی خودکار نادرست (IP مشترک NAT): ردیف را غیرفعال و `SECURITY_AUTO_BLOCK_THRESHOLD`/`SECURITY_AUTO_BLOCK_WINDOW_SECONDS` را بازبینی کنید.
+- نگهداری: تسک `core.security_retention` هر روز مسدودی‌های منقضی را غیرفعال و رویدادهای قدیمی‌تر از `SECURITY_EVENT_RETENTION_DAYS` را حذف می‌کند.
+- جزئیات کامل لایه‌های دفاعی در docs/SECURITY.md.

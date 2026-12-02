@@ -18,15 +18,19 @@ from ninja import Router, Schema
 from ninja.security import django_auth
 from ninja.throttling import AnonRateThrottle
 
+from apps.core.audit import record_security_event
+from apps.core.blocking import is_blocked
 from apps.core.errors import ApiError
+from apps.core.models import SecurityEvent
 from apps.core.net import client_ip
 from apps.core.persian import normalize_phone
+from apps.core.sanitize import clean_text
 from apps.core.security import fingerprint, log_security
 
 from .address_rules import MAX_ADDRESSES_PER_USER, normalize_postal_code, validate_address
 from .models import Address, SmsOutbox
 from .otp_policy import DEFAULT_POLICY
-from .services import OtpError, queue_sms, request_otp, verify_otp
+from .services import OtpError, is_reserved_phone, queue_sms, request_otp, verify_otp
 
 
 class OtpRequestThrottle(AnonRateThrottle):
@@ -122,6 +126,18 @@ def otp_request(request, body: PhoneIn):
     except ValueError:
         raise ApiError(422, "invalid_phone", "شمارهٔ موبایل معتبر نیست.")
     if not d.allowed:
+        if d.reason == "blocked":
+            record_security_event(
+                "blocked_request",
+                category=SecurityEvent.Category.BLOCK,
+                request=request,
+                status_code=429,
+                reason="phone_blocked",
+            )
+            raise ApiError(
+                429, "temporarily_unavailable", "درخواست‌های زیاد؛ کمی بعد دوباره تلاش کنید.",
+                headers={"Retry-After": "3600"}, retry_after=3600,
+            )
         raise ApiError(429, d.reason or "rate_limited", "درخواست‌های زیاد؛ کمی بعد دوباره تلاش کنید.", headers={"Retry-After": str(d.retry_after)}, retry_after=d.retry_after)
     return {"ok": True, "expires_in": DEFAULT_POLICY.ttl_seconds, "resend_in": DEFAULT_POLICY.resend_seconds}
 
@@ -133,11 +149,34 @@ def otp_verify(request, body: OtpVerifyIn):
     except ValueError:
         raise ApiError(422, "invalid_phone", "شمارهٔ موبایل معتبر نیست.")
     except OtpError as e:
-        log_security("otp_verify_failed", request, reason=e.code, phone_fp=fingerprint(body.phone, settings.SECRET_KEY))
+        record_security_event(
+            "otp_verify_failed",
+            category=SecurityEvent.Category.AUTH,
+            request=request,
+            status_code=429 if e.code == "otp_locked" else 400,
+            reason=e.code,
+            phone_fp=fingerprint(body.phone, settings.SECRET_KEY),
+        )
         if e.code == "otp_locked":
             raise ApiError(429, "otp_locked", "تعداد تلاشها زیاد بود. کد جدید بگیرید.", headers={"Retry-After": "60"})
         raise ApiError(400, "invalid_code", "کد نامعتبر یا منقضی است.", attempts_left=e.attempts_left)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")  # شناسهٔ نشست را عوض می‌کند (جلوگیری از session fixation)
+    # سبد مهمان (کوکی امضاشده) باید بدون دخالت کلاینت به حساب منتقل شود.
+    try:
+        from apps.cart.services import merge_guest_into_user
+
+        merge_guest_into_user(request, user)
+    except Exception:  # noqa: BLE001 — ادغام سبد نباید ورود را بشکند
+        log_security("guest_cart_merge_failed", request, user_fp=fingerprint(str(user.pk), settings.SECRET_KEY))
+    record_security_event(
+        "login_success",
+        category=SecurityEvent.Category.AUTH,
+        severity=SecurityEvent.Severity.INFO,
+        request=request,
+        user=user,
+        status_code=200,
+        auto_block=False,
+    )
     return {"user": _user_out(user), "csrf_token": get_token(request)}
 
 
@@ -154,8 +193,8 @@ def me(request):
 
 @auth_router.patch("/me", response=UserOut, auth=django_auth, operation_id="auth_me_update")
 def me_update(request, body: ProfileIn):
-    name = body.name.strip()
-    if len(name) > 120:
+    name = clean_text(body.name, max_length=120)
+    if len(body.name.strip()) > 120:
         raise ApiError(422, "validation_error", "نام بیش از حد طولانی است.")
     request.user.name = name
     request.user.save(update_fields=["name"])
@@ -176,6 +215,15 @@ def _set_validated_password(user, raw: str, request=None) -> None:
     if request is not None and getattr(request, "user", None) is not None and request.user.pk == user.pk:
         update_session_auth_hash(request, user)  # هش نشست بهروز شود تا logout ناخواسته رخ ندهد
     log_security("password_changed", request, user_fp=fingerprint(str(user.pk), settings.SECRET_KEY))
+    record_security_event(
+        "password_changed",
+        category=SecurityEvent.Category.AUTH,
+        severity=SecurityEvent.Severity.INFO,
+        request=request,
+        user=user,
+        status_code=200,
+        auto_block=False,
+    )
 
 
 @auth_router.post("/password/set", response=OkOut, auth=django_auth, operation_id="auth_password_set", summary="تنظیم رمز عبور برای حساب OTP-only")
@@ -190,6 +238,14 @@ def password_set(request, body: PasswordSetIn):
 def password_change(request, body: PasswordChangeIn):
     if not request.user.has_usable_password() or not request.user.check_password(body.current_password):
         log_security("password_change_denied", request, user_fp=fingerprint(str(request.user.pk), settings.SECRET_KEY))
+        record_security_event(
+            "login_failed",
+            category=SecurityEvent.Category.AUTH,
+            request=request,
+            user=request.user,
+            status_code=403,
+            reason="invalid_current_password",
+        )
         raise ApiError(403, "invalid_current_password", "رمز فعلی معتبر نیست.")
     _set_validated_password(request.user, body.new_password, request)
     return {"ok": True}
@@ -207,6 +263,15 @@ def password_reset_request(request, body: PasswordResetRequestIn):
         phone = normalize_phone(body.phone)
     except ValueError:
         raise ApiError(422, "invalid_phone", "شمارهٔ موبایل معتبر نیست.")
+    if is_reserved_phone(phone) or is_blocked("phone", phone):
+        record_security_event(
+            "blocked_request",
+            category=SecurityEvent.Category.BLOCK,
+            request=request,
+            status_code=200,
+            reason="phone_blocked_reset",
+        )
+        return {"ok": True}  # پاسخ یکسان؛ هیچ پیامکی ارسال نمی‌شود
     recent = SmsOutbox.objects.filter(phone=phone, kind="reset", created_at__gte=timezone.now() - timedelta(hours=1)).count()
     if recent >= 5:
         raise ApiError(429, "phone_hourly_limit", "درخواستهای زیاد؛ یک ساعت دیگر تلاش کنید.", headers={"Retry-After": "3600"})
@@ -241,6 +306,12 @@ def password_reset_confirm(request, body: PasswordResetConfirmIn):
         user = None
     if user is None or not default_token_generator.check_token(user, body.token):
         log_security("password_reset_invalid_token", request)
+        record_security_event(
+            "invalid_reset_token",
+            category=SecurityEvent.Category.AUTH,
+            request=request,
+            status_code=400,
+        )
         raise ApiError(400, "invalid_reset_token", "لینک بازنشانی نامعتبر یا منقضی شده است.")
     _set_validated_password(user, body.new_password, request)
     return {"ok": True}
@@ -283,8 +354,14 @@ def validated_fields(body: AddressIn) -> dict[str, str]:
     if errs:
         raise ApiError(422, "invalid_address", "نشانی نامعتبر است.", fields=errs)
     return {
-        "receiver_name": body.receiver_name.strip(), "receiver_phone": normalize_phone(body.receiver_phone), "province": body.province, "city": body.city.strip(),
-        "postal_code": normalize_postal_code(body.postal_code), "street": body.street.strip(), "plate": body.plate.strip()[:20], "unit": body.unit.strip()[:20],
+        "receiver_name": clean_text(body.receiver_name, max_length=120),
+        "receiver_phone": normalize_phone(body.receiver_phone),
+        "province": clean_text(body.province, max_length=40),
+        "city": clean_text(body.city, max_length=80),
+        "postal_code": normalize_postal_code(body.postal_code),
+        "street": clean_text(body.street, max_length=300),
+        "plate": clean_text(body.plate, max_length=20),
+        "unit": clean_text(body.unit, max_length=20),
     }
 
 

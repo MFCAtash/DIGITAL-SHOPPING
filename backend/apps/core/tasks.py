@@ -9,6 +9,7 @@ from pathlib import Path
 from django.conf import settings
 from procrastinate.contrib.django import app
 
+from .blocking import purge_expired_blocks
 from .notifications import dispatch_pending_notifications
 
 
@@ -29,3 +30,14 @@ def worker_heartbeat_task(timestamp: int) -> str:
     from .metrics import worker_heartbeat
     worker_heartbeat()  # همان heartbeat از طریق /metrics هم دیده شود
     return str(path)
+
+
+@app.periodic(cron="43 3 * * *")
+@app.task(name="core.security_retention", queueing_lock="core.security_retention")
+def security_retention_task(timestamp: int) -> dict:
+    """نگهداری دادهٔ امنیتی: غیرفعال‌سازی مسدودسازی‌های منقضی و حذف رویدادهای قدیمی."""
+    from .audit import purge_old_security_events
+
+    expired = purge_expired_blocks(batch=2000)
+    removed = purge_old_security_events(batch=5000)
+    return {"blocks_expired": expired, "events_removed": removed}

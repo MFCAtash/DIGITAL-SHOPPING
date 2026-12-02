@@ -13,7 +13,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from apps.core.outbound import safe_urlopen
 
 AmountUnit = Literal["toman", "rial"]
 SCENARIOS = ("success", "failed", "timeout", "wrong_amount", "duplicate")
@@ -132,7 +134,7 @@ def http_post(url: str, payload: dict, headers: dict[str, str]) -> dict:
     """POST JSON با stdlib؛ پاسخ غیر ۲xx یا JSON نامعتبر خطا است."""
     req = Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
-        with urlopen(req, timeout=10) as resp:  # noqa: S310 — URL از تنظیمات امن میآید
+        with safe_urlopen(req, timeout=10) as resp:  # noqa: S310 — URL از تنظیمات امن میآید
             if resp.status >= 300:
                 raise GatewayError(f"gateway_status_{resp.status}")
             data = json.loads(resp.read().decode("utf-8"))

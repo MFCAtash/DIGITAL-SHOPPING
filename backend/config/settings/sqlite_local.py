@@ -13,6 +13,7 @@ SMS_GATEWAY = "apps.accounts.sms.RecordingSms"
 SMS_SEND_INLINE = True
 OTP_SECRET = "local-demo-otp-secret"
 PAYMENT_SANDBOX = True
+SECURITY_ALLOW_PRIVATE_OUTBOUND = True
 API_THROTTLE_ANON = "1000000/min"
 API_THROTTLE_AUTH = "1000000/min"
 CORS_ALLOWED_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3100", "http://127.0.0.1:3100"]
