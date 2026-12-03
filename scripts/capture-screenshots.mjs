@@ -82,6 +82,27 @@ const mobileFile = path.join(out, "10-mobile-home-fa.webp");
 await sharp(await mp.screenshot({ type: "png" })).webp({ quality: 82 }).toFile(mobileFile);
 console.log("10-mobile-home-fa", fs.statSync(mobileFile).size);
 
+
+// reduced-motion capture + verify the cosmic background stays static (issue #16)
+const rm = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+await rm.addCookies([{ name: "cx_locale", value: "fa", url: base }]);
+const rp = await rm.newPage();
+await rp.goto(base + "/", { waitUntil: "domcontentloaded" });
+await rp.evaluate(() => { document.documentElement.dataset.theme = "nebula"; });
+await rp.waitForTimeout(1600);
+const rmMatches = await rp.evaluate(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const staticCls = await rp.evaluate(() => Boolean(document.querySelector(".cosmic-backdrop.is-static")));
+const animName = await rp.evaluate(() => { const o = document.querySelector(".cosmic-orb"); return o ? getComputedStyle(o).animationName : null; });
+const s1 = await rp.screenshot({ type: "png" });
+await rp.waitForTimeout(800);
+const s2 = await rp.screenshot({ type: "png" });
+const cosmicStatic = Buffer.from(s1).equals(Buffer.from(s2));
+const file = path.join(out, "11-home-reduced-motion.webp");
+await sharp(await rp.screenshot({ type: "png" })).webp({ quality: 82 }).toFile(file);
+console.log("11-home-reduced-motion", fs.statSync(file).size, "reducedMatch=" + rmMatches, "isStaticClass=" + staticCls, "animationName=" + animName, "cosmicPixelsStatic=" + cosmicStatic);
+if (!rmMatches || !cosmicStatic) errors.push("reduced-motion: cosmic background is not static");
+await rm.close();
+
 await browser.close();
 if (errors.length) console.error("Page errors:", errors.slice(0, 3));
 console.log("Screenshots written to", out);

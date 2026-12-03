@@ -23,7 +23,7 @@ This guide explains what each top-level directory is, which files are authoritat
 
 1. [`README.md`](../README.md) — English first, then Persian.
 2. [`adr/README.md`](adr/README.md) — architectural decisions.
-3. [`DESIGN-LANGUAGE.md`](DESIGN-LANGUAGE.md) and [`GALAXY-THEMES-FA.md`](GALAXY-THEMES-FA.md) — visual system.
+3. [`DESIGN-LANGUAGE.md`](DESIGN-LANGUAGE.md) and [`GALAXY-THEMES-FA.md`](GALAXY-THEMES-FA.md) — visual system (Galaxy Themes: Persian, with a concise English summary at top).
 4. [`RUNBOOK.md`](RUNBOOK.md) and [`SLO.md`](SLO.md) — operations and targets.
 5. [`PROJECT-AUDIT-2026-FA.md`](PROJECT-AUDIT-2026-FA.md), [`IMAGE-RIGHTS.md`](IMAGE-RIGHTS.md) and [`SECURITY-AUDIT-REPORT-FA.md`](SECURITY-AUDIT-REPORT-FA.md) — known risks.
 6. [`GITHUB-SETUP.md`](GITHUB-SETUP.md) — secrets, variables and branch protection.
